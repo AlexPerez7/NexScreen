@@ -1,4 +1,5 @@
 using System.Diagnostics;
+using NexScreen.Core.Audio;
 using NexScreen.Core.Display;
 using NexScreen.Core.Input;
 using NexScreen.Core.Protocol;
@@ -35,9 +36,13 @@ internal sealed class ClientSession
         var bitrate = _options.ScaleBitrate
             ? StreamTuning.ScaleBitrate(_options.BitrateMbps, maxWidth, maxHeight, fps)
             : _options.BitrateMbps;
+        // Solo si el usuario lo activó y la app sabe reproducirlo (las anteriores no lo anuncian en HELLO).
+        var audio = _options.Audio && hello.Audio
+            ? new AudioConfig("pcm_s16le", WasapiLoopback.SampleRate, WasapiLoopback.Channels)
+            : null;
         await channel.WriteJsonAsync(
             MessageType.Config,
-            new ConfigMessage(Wire.Version, "h264", maxWidth, maxHeight, fps),
+            new ConfigMessage(Wire.Version, "h264", maxWidth, maxHeight, fps, audio),
             ct).ConfigureAwait(false);
 
         _observer.OnClientConnected(hello.Device, maxWidth, maxHeight);
@@ -58,7 +63,7 @@ internal sealed class ClientSession
 
         try
         {
-            await StreamAsync(channel, resolveTarget, new StreamFormat(maxWidth, maxHeight, fps, bitrate), ct)
+            await StreamAsync(channel, resolveTarget, new StreamFormat(maxWidth, maxHeight, fps, bitrate), audio is not null, ct)
                 .ConfigureAwait(false);
         }
         finally
@@ -96,19 +101,21 @@ internal sealed class ClientSession
         }
     }
 
-    private async Task StreamAsync(MessageChannel channel, Func<CaptureTarget> resolveTarget, StreamFormat format, CancellationToken ct)
+    private async Task StreamAsync(MessageChannel channel, Func<CaptureTarget> resolveTarget, StreamFormat format, bool audio, CancellationToken ct)
     {
         using var sessionCts = CancellationTokenSource.CreateLinkedTokenSource(ct);
         using var injector = new PointerInjector(CachedScreen(resolveTarget));
         var streamer = new VideoStreamer(_options, _observer, channel, resolveTarget, format);
         var receive = ReceiveLoopAsync(channel, injector, streamer, sessionCts.Token);
         var video = streamer.RunAsync(sessionCts.Token);
+        // El audio es accesorio: si falla no corta la sesión (AudioStreamer registra el error y termina).
+        var audioTask = audio ? new AudioStreamer(channel).RunAsync(sessionCts.Token) : Task.CompletedTask;
 
         var finished = await Task.WhenAny(receive, video).ConfigureAwait(false);
         await sessionCts.CancelAsync().ConfigureAwait(false);
         try
         {
-            await Task.WhenAll(receive, video).ConfigureAwait(false);
+            await Task.WhenAll(receive, video, audioTask).ConfigureAwait(false);
         }
         catch
         {

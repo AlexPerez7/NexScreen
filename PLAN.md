@@ -61,7 +61,9 @@ La bandeja busca versiones nuevas en GitHub Releases y las instala con un clic (
 
 **Licencia: ✅ hecho** (MIT, archivo `LICENSE`).
 
-**Firma pendiente:** el instalador no está firmado, así que Windows SmartScreen muestra una
+**Firma: solicitud enviada a SignPath Foundation el 2026-10-15, en espera de respuesta.** Si
+aprueban, falta integrar la acción de firma en `release.yml` (ver CLAUDE.md, "Firma del
+instalador"). El instalador no está firmado, así que Windows SmartScreen muestra una
 advertencia al descargarlo.
 
 **Cómo:** SignPath Foundation firma gratis proyectos open source (la misma que firma el Virtual
@@ -87,7 +89,13 @@ CLAUDE.md, "Ajustes según el dispositivo y la GPU"). Falta medir si Quick Sync 
 
 </details>
 
-### 6. Audio del PC en la tablet — M
+### 6. Audio del PC en la tablet — M (implementado, falta probarlo en el dispositivo)
+
+**Estado:** el host captura con WASAPI loopback y manda PCM s16le 48 kHz (sin Opus: ~1,5 Mbps no
+justifica una dependencia ni latencia de codificación; `AudioConfig.Codec` deja la puerta abierta).
+Probado de extremo a extremo con `fake_client.py --audio`. La app (`audio/AudioPlayer.kt`) está
+escrita pero **sin compilar ni probar** (este PC no tiene el SDK de Android). Falta: sincronía fina
+con el video (hoy se reproduce al llegar) y, si hace falta, Opus.
 
 **Qué:** escuchar el sonido del PC por los parlantes de la tablet (útil para videos).
 

@@ -218,7 +218,7 @@ Next up, in priority order (technical detail in [PLAN.md](PLAN.md)):
 - [x] MIT license
 - [ ] Installer code signing
 - [x] 90 Hz and beyond
-- [ ] PC audio on the tablet
+- [x] PC audio on the tablet (untested on a device)
 - [x] Native capture and encoding (lower latency)
 - [ ] Multiple tablets at once
 

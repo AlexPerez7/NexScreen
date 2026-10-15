@@ -32,6 +32,9 @@ internal sealed class AppSettings
 
     public Quality Quality { get; set; } = Quality.Normal;
 
+    /// <summary>Enviar el audio del PC al dispositivo. Desactivado por defecto.</summary>
+    public bool Audio { get; set; }
+
     /// <summary>Valor de <see cref="TabletScale"/> para elegir la escala según la pantalla del dispositivo.</summary>
     public const int AutoScale = 0;
 
@@ -73,6 +76,7 @@ internal sealed class AppSettings
         ScalePercent = TabletScale == AutoScale ? null : TabletScale,
         AutoScale = TabletScale == AutoScale,
         Port = Port,
+        Audio = Audio,
     };
 
     public static AppSettings Load(string? path = null)

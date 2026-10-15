@@ -27,7 +27,7 @@ import time
 from pathlib import Path
 
 HELLO, CONFIG, PAIR_REQUIRED, PAIR, PAIR_RESULT = 0x01, 0x02, 0x03, 0x04, 0x05
-VIDEO, REQUEST_KEYFRAME, POINTER, PING, PONG = 0x10, 0x11, 0x20, 0x30, 0x31
+VIDEO, REQUEST_KEYFRAME, AUDIO, POINTER, PING, PONG = 0x10, 0x11, 0x12, 0x20, 0x30, 0x31
 PROTOCOL = 2
 TOOL_PEN, ACTION_HOVER, ACTION_HOVER_EXIT = 1, 4, 5
 
@@ -100,6 +100,8 @@ def main() -> None:
     parser.add_argument("--pen-hover", action="store_true", help="probar la inyección de lápiz sin hacer clic")
     parser.add_argument("--pin", help="PIN de emparejamiento (por WiFi); si falta, se pregunta")
     parser.add_argument("--identity", type=Path, default=Path.home() / ".nexscreen-fake-client")
+    parser.add_argument("--audio", action="store_true", help="anunciar soporte de audio y guardar el PCM recibido")
+    parser.add_argument("--audio-out", default="capture.pcm", help="archivo del audio con --audio (PCM s16le)")
     parser.add_argument("--request-keyframe", type=float, metavar="S", help="pedir un keyframe a los S segundos")
     parser.add_argument("--limit-mbps", type=float, help="leer como mucho N Mbps (simula un WiFi lento)")
     parser.add_argument("--limit-seconds", type=float, help="quitar el límite de --limit-mbps a los S segundos")
@@ -131,10 +133,12 @@ def main() -> None:
               f"{'de confianza' if host_fp in trusted else 'desconocido'}")
 
     hello = {"protocol": PROTOCOL, "device": "fake-client", "width": args.height, "height": args.width,
-             "dpi": args.dpi, "refreshRate": args.refresh_rate, "paired": host_fp in trusted}
+             "dpi": args.dpi, "refreshRate": args.refresh_rate, "paired": host_fp in trusted,
+             "audio": args.audio}
     send(sock, HELLO, json.dumps(hello).encode())
 
-    frames = keyframes = total = 0
+    frames = keyframes = total = audio_bytes = 0
+    audio_out = open(args.audio_out, "wb") if args.audio else None
     rtts = []
     start = time.monotonic()
     last_ping = 0.0
@@ -197,11 +201,19 @@ def main() -> None:
                     continue
                 frames += 1
                 keyframes += flags & 1
+            elif msg_type == AUDIO:
+                audio_bytes += length - 8
+                if audio_out:
+                    audio_out.write(payload[8:])
             elif msg_type == PONG:
                 (sent,) = struct.unpack(">q", payload)
                 rtts.append((time.monotonic_ns() // 1000 - sent) / 1000)
 
     elapsed = time.monotonic() - start
+    if audio_out:
+        audio_out.close()
+        print(f"audio: {audio_bytes} bytes = {audio_bytes / 4 / 48000:.2f} s de PCM 48 kHz estéreo "
+              f"({args.audio_out})")
     print(f"{frames} frames ({keyframes} keyframes) en {elapsed:.1f}s = {frames / elapsed:.1f} fps, "
           f"{total * 8 / elapsed / 1e6:.2f} Mbps")
     if rtts:

@@ -348,6 +348,18 @@ host\src\NexScreen.Host\bin\Debug\net8.0-windows\nexscreen-host.exe --list-displ
   negro con padding, y pide el modo de pantalla de mayor frecuencia (`preferredDisplayModeId`).
 - Probar perfiles sin hardware: `fake_client.py --width 3120 --height 1440 --dpi 600 --refresh-rate 120`.
 
+## Audio del PC (opcional)
+
+- `Audio/WasapiLoopback.cs` (COM a mano, sin NAudio) captura la salida predeterminada ya convertida
+  a PCM s16le 48 kHz estéreo y reabre si cambia el dispositivo; `Audio/AudioStreamer.cs` lo manda
+  como mensajes AUDIO (0x12) con una cola que descarta lo viejo. Solo si `HostOptions.Audio`
+  (bandeja: "Enviar el audio del PC al dispositivo"; consola: `--audio`) **y** la app anunció
+  `"audio":true` en HELLO. Detalle en `docs/protocol.md`.
+- Probar sin tablet: `fake_client.py --audio` (guarda `capture.pcm`) con algo sonando en el PC.
+  Con la tablet enchufada hay que quitar el túnel antes (`adb reverse --remove-all`).
+- `AudioPlayer.kt` (AudioTrack de baja latencia, escritura sin bloqueo) no se ha compilado ni
+  probado en un dispositivo.
+
 ## Protocolo
 
 Al cambiar el protocolo hay que actualizar **siempre los cuatro lugares**:

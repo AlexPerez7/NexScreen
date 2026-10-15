@@ -27,6 +27,10 @@ object Protocol {
 
     /** Tablet → host, sin payload: el decoder falló y necesita un keyframe. Un host viejo lo ignora. */
     const val TYPE_REQUEST_KEYFRAME = 0x11
+
+    /** Host → tablet: `[u64 ptsUs]` + PCM de 16 bits intercalado, con el formato que dijo CONFIG (`audio`). */
+    const val TYPE_AUDIO = 0x12
+    const val AUDIO_PREFIX_SIZE = 8
     const val TYPE_POINTER = 0x20
     const val TYPE_PING = 0x30
     const val TYPE_PONG = 0x31

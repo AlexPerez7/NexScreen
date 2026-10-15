@@ -25,6 +25,13 @@ internal sealed class MessageChannel : IAsyncDisposable
         return WriteAsync(MessageType.Video, prefix, frame.Data, ct);
     }
 
+    public Task WriteAudioAsync(long ptsUs, ReadOnlyMemory<byte> pcm, CancellationToken ct)
+    {
+        var prefix = new byte[Wire.AudioPrefixSize];
+        BinaryPrimitives.WriteInt64BigEndian(prefix, ptsUs);
+        return WriteAsync(MessageType.Audio, prefix, pcm, ct);
+    }
+
     public Task WriteAsync(MessageType type, ReadOnlyMemory<byte> payload, CancellationToken ct) =>
         WriteAsync(type, ReadOnlyMemory<byte>.Empty, payload, ct);
 

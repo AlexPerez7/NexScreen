@@ -33,13 +33,14 @@ Enteros en big-endian. Payload máximo: 16 MiB.
 
 | Tipo | Nombre | Dirección | Payload |
 |------|--------|-----------|---------|
-| 0x01 | HELLO  | tablet → host | JSON `{"protocol":2,"device":"samsung SM-X510","width":2304,"height":1440,"dpi":280,"refreshRate":90,"paired":true}` |
-| 0x02 | CONFIG | host → tablet | JSON `{"protocol":2,"codec":"h264","maxWidth":2304,"maxHeight":1440,"fps":60}` |
+| 0x01 | HELLO  | tablet → host | JSON `{"protocol":2,"device":"samsung SM-X510","width":2304,"height":1440,"dpi":280,"refreshRate":90,"paired":true,"audio":true}` |
+| 0x02 | CONFIG | host → tablet | JSON `{"protocol":2,"codec":"h264","maxWidth":2304,"maxHeight":1440,"fps":60,"audio":{"codec":"pcm_s16le","sampleRate":48000,"channels":2}}` (`audio` solo si se envía) |
 | 0x03 | PAIR_REQUIRED | host → tablet | JSON `{"host":"ALEXP-PC"}` (solo WiFi) |
 | 0x04 | PAIR | tablet → host | JSON `{"proof":"<hex>"}` |
 | 0x05 | PAIR_RESULT | host → tablet | JSON `{"ok":false,"error":"Código incorrecto.","retry":true}` |
 | 0x10 | VIDEO  | host → tablet | `[i64 ptsUs][u8 flags][access unit H.264 Annex-B]` |
 | 0x11 | REQUEST_KEYFRAME | tablet → host | vacío |
+| 0x12 | AUDIO  | host → tablet | `[i64 ptsUs][PCM s16le intercalado]` (ver "Audio") |
 | 0x20 | POINTER | tablet → host | `[u8 cantidad]` + cantidad × entrada de 12 bytes (ver abajo) |
 | 0x30 | PING   | ambos | `[i64 timestamp µs del emisor]` |
 | 0x31 | PONG   | ambos | eco exacto del payload del PING |
@@ -55,6 +56,22 @@ Un VIDEO de configuración puede llegar a mitad de sesión: el host reemplazó l
 pedido de keyframe, un cambio de bitrate o un reinicio). Si los SPS/PPS son idénticos a los
 anteriores la tablet sigue con el mismo decoder; si cambiaron, crea uno nuevo. Después siempre
 llega un keyframe.
+
+### Audio
+
+Opcional y desactivado por defecto (opción en la bandeja, `--audio` en la consola).
+
+- La tablet anuncia `"audio":true` en HELLO. Si el host lo tiene activado y la tablet lo anunció,
+  CONFIG trae `"audio":{"codec":"pcm_s16le","sampleRate":48000,"channels":2}`; si no, no hay
+  campo `audio` ni mensajes AUDIO. Un host o una app anteriores ignoran el campo.
+- Cada AUDIO lleva PCM de 16 bits little-endian intercalado (~10 ms), sin compresión: ~1,5 Mbps,
+  poco frente al video y sin latencia de codificación. `codec` deja la puerta abierta a Opus.
+- El host captura la salida predeterminada de Windows (WASAPI loopback) y reabre la captura si
+  el dispositivo predeterminado cambia. Sin sonido en el PC no se envía nada.
+- Si la red se atrasa, el host descarta los trozos más viejos (cola de ~320 ms) y la tablet
+  descarta lo que no entra en su búfer (~120 ms): el audio atrasado es peor que un salto.
+- `ptsUs` es el reloj del host en la captura. La tablet no lo usa todavía para sincronizar con el
+  video: reproduce en cuanto llega.
 
 ### Pedido de keyframe y bitrate adaptativo
 

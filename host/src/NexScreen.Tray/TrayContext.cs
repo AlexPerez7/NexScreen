@@ -86,6 +86,10 @@ internal sealed class TrayContext : ApplicationContext, IStreamObserver, IUsbObs
         menu.Items.Add(PositionMenu());
         menu.Items.Add(QualityMenu());
         menu.Items.Add(ScaleMenu());
+        menu.Items.Add(new ToolStripMenuItem("Enviar el audio del PC al dispositivo", null, async (s, _) => await ToggleAudioAsync((ToolStripMenuItem)s!))
+        {
+            Checked = _settings.Audio,
+        });
         menu.Items.Add(new ToolStripSeparator());
         menu.Items.Add(new ToolStripMenuItem("Abrir NexScreen en el dispositivo (USB)", null, async (_, _) => await ConnectUsbNowAsync()));
         menu.Items.Add(PairedDevicesMenu());
@@ -345,6 +349,15 @@ internal sealed class TrayContext : ApplicationContext, IStreamObserver, IUsbObs
     {
         _autoUpdateCts = CancellationTokenSource.CreateLinkedTokenSource(_appCts.Token);
         _ = CheckForUpdatesPeriodicallyAsync(_autoUpdateCts.Token);
+    }
+
+    private async Task ToggleAudioAsync(ToolStripMenuItem item)
+    {
+        _settings.Audio = !_settings.Audio;
+        _settings.Save();
+        item.Checked = _settings.Audio;
+        Log.Info($"Audio del PC en el dispositivo: {(_settings.Audio ? "activado" : "desactivado")}");
+        await RestartServerAsync();
     }
 
     private void ToggleAutoUpdates(ToolStripMenuItem item)

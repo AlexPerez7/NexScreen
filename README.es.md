@@ -208,7 +208,7 @@ Lo próximo, en orden de prioridad (detalle técnico en [PLAN.md](PLAN.md)):
 - [x] Licencia MIT
 - [ ] Firma del instalador
 - [x] 90 Hz y más
-- [ ] Audio del PC en la tablet
+- [x] Audio del PC en la tablet (sin probar en el dispositivo)
 - [x] Captura y codificación nativas (menos latencia)
 - [ ] Varias tablets a la vez
 

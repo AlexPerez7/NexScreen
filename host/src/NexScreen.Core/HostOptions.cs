@@ -60,6 +60,7 @@ internal sealed class HostOptions
           --ffmpeg <ruta>   Ruta a ffmpeg.exe (por defecto se busca en PATH)
           --scale <n>       Escala de Windows para el dispositivo al extender: auto (según la
                             densidad de su pantalla) o 100, 125, 150, 175, 200... (por defecto no se cambia)
+          --audio           Enviar el audio del PC al dispositivo (por defecto desactivado)
           --no-usb          No detectar dispositivos por USB (por defecto arma el túnel y abre la app sola)
           --list-displays   Lista pantallas y salidas DXGI, y termina
           --verbose         Log detallado
@@ -98,6 +99,9 @@ internal sealed class HostOptions
 
     /// <summary>Detectar dispositivos por USB, armar el túnel y abrir la app (requiere adb).</summary>
     public bool UsbAutoConnect { get; set; } = true;
+
+    /// <summary>Enviar el audio del PC al dispositivo (si la app lo soporta). Desactivado por defecto.</summary>
+    public bool Audio { get; set; }
 
     public static HostOptions Parse(IReadOnlyList<string> args)
     {
@@ -142,6 +146,9 @@ internal sealed class HostOptions
                     var scale = NextValue(args, ref i);
                     if (string.Equals(scale, "auto", StringComparison.OrdinalIgnoreCase)) options.AutoScale = true;
                     else options.ScalePercent = ParseInt(arg, scale, 100, 500);
+                    break;
+                case "--audio":
+                    options.Audio = true;
                     break;
                 case "--no-usb":
                     options.UsbAutoConnect = false;

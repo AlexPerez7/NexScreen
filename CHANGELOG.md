@@ -5,6 +5,12 @@ Lo nuevo de cada versión de NexScreen. Cada release de GitHub muestra la secci�
 
 ## [0.7.1] - sin publicar
 
+### Novedades
+
+- **Audio del PC en el dispositivo** (opcional). Activa "Enviar el audio del PC al dispositivo" en
+  el menú de la bandeja y lo que suena en el PC sale por los parlantes de la tablet o el celular.
+  Hace falta actualizar la app del dispositivo.
+
 ### Mejoras
 
 - **Privacidad y transparencia.** El instalador muestra antes de instalar qué cambia en el

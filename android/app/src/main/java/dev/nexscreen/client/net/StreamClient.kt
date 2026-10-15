@@ -4,6 +4,7 @@ import android.os.Build
 import android.os.SystemClock
 import android.util.Log
 import android.view.Surface
+import dev.nexscreen.client.audio.AudioPlayer
 import dev.nexscreen.client.video.DecoderFailedException
 import dev.nexscreen.client.video.VideoDecoder
 import org.json.JSONObject
@@ -88,6 +89,9 @@ class StreamClient(
     /** Tras recrear el decoder se descartan cuadros hasta el próximo keyframe. */
     private var awaitingKeyframe = false
     private val decoderFailures = ArrayDeque<Long>()
+
+    // Audio: solo si CONFIG lo anuncia. Lo usa el hilo de red.
+    private var audioPlayer: AudioPlayer? = null
 
     private val renderedFrames = AtomicInteger()
     private var receivedBytes = 0L
@@ -210,9 +214,11 @@ class StreamClient(
                         awaitingKeyframe = false
                         decoderFailures.clear()
                         restartDecoder()
+                        startAudio(config.optJSONObject("audio"))
                         listener.onConnected()
                     }
                     Protocol.TYPE_VIDEO -> onVideo(channel, message.payload)
+                    Protocol.TYPE_AUDIO -> onAudio(message.payload)
                     Protocol.TYPE_PING -> channel.write(Protocol.TYPE_PONG, message.payload)
                     Protocol.TYPE_PONG -> {
                         val sentUs = ByteBuffer.wrap(message.payload).long
@@ -249,9 +255,36 @@ class StreamClient(
             pairingChannel = null
             decoder?.release()
             decoder = null
+            stopAudio()
             socket?.close()
             if (running) listener.onDisconnected(error)
         }
+    }
+
+    private fun startAudio(audio: JSONObject?) {
+        stopAudio()
+        if (audio == null) return
+        if (audio.optString("codec") != "pcm_s16le") {
+            Log.w(TAG, "Codec de audio no soportado: ${audio.optString("codec")}")
+            return
+        }
+        try {
+            audioPlayer = AudioPlayer(audio.getInt("sampleRate"), audio.getInt("channels"))
+        } catch (e: Exception) {
+            // Sin audio el video sigue funcionando.
+            Log.w(TAG, "No se pudo iniciar el audio", e)
+        }
+    }
+
+    private fun stopAudio() {
+        audioPlayer?.release()
+        audioPlayer = null
+    }
+
+    private fun onAudio(payload: ByteArray) {
+        if (payload.size <= Protocol.AUDIO_PREFIX_SIZE) return
+        receivedBytes += payload.size
+        audioPlayer?.write(payload, Protocol.AUDIO_PREFIX_SIZE, payload.size - Protocol.AUDIO_PREFIX_SIZE)
     }
 
     private fun onVideo(channel: MessageChannel, payload: ByteArray) {
@@ -333,6 +366,7 @@ class StreamClient(
         .put("height", display.height)
         .put("dpi", display.dpi)
         .put("refreshRate", display.refreshRate)
+        .put("audio", true)
         .toString()
         .toByteArray(Charsets.UTF_8)
 

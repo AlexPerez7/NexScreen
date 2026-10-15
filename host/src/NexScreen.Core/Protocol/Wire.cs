@@ -17,6 +17,9 @@ internal static class Wire
     /// <summary>[u8 tipo][u32 largo big-endian]</summary>
     public const int HeaderSize = 5;
 
+    /// <summary>[u64 ptsUs] antes de las muestras PCM de un mensaje AUDIO.</summary>
+    public const int AudioPrefixSize = 8;
+
     /// <summary>[u64 ptsUs][u8 flags] antes del access unit Annex-B.</summary>
     public const int VideoPrefixSize = 9;
 
@@ -46,6 +49,9 @@ internal enum MessageType : byte
     /// </summary>
     RequestKeyframe = 0x11,
 
+    /// <summary>Host → tablet: audio del PC, PCM de 16 bits. Solo si la tablet lo anunció en HELLO y el host lo tiene activado.</summary>
+    Audio = 0x12,
+
     /// <summary>Tablet → host: dedos y lápiz. Ver PointerMessage.</summary>
     Pointer = 0x20,
     Ping = 0x30,
@@ -58,10 +64,15 @@ internal enum MessageType : byte
 /// máxima de su pantalla en Hz (0 si no la informa: apps anteriores a la 0.6.0).
 /// </summary>
 internal sealed record HelloMessage(
-    int Protocol, string Device, int Width, int Height, int Dpi, bool Paired = false, int RefreshRate = 0);
+    int Protocol, string Device, int Width, int Height, int Dpi, bool Paired = false, int RefreshRate = 0,
+    bool Audio = false);
 
 /// <summary>Host → cliente, respuesta al Hello. El tamaño real del video lo informa el decoder.</summary>
-internal sealed record ConfigMessage(int Protocol, string Codec, int MaxWidth, int MaxHeight, int Fps);
+internal sealed record ConfigMessage(
+    int Protocol, string Codec, int MaxWidth, int MaxHeight, int Fps, AudioConfig? Audio = null);
+
+/// <summary>Formato del audio que sigue en mensajes AUDIO. Presente en CONFIG solo si el host lo va a enviar.</summary>
+internal sealed record AudioConfig(string Codec, int SampleRate, int Channels);
 
 /// <summary>Host → tablet: hay que emparejar. <see cref="Host"/> es el nombre del PC.</summary>
 internal sealed record PairRequiredMessage(string Host);
