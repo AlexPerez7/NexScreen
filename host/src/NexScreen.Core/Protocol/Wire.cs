@@ -1,4 +1,5 @@
 using System.Text.Json;
+using System.Text.Json.Serialization;
 
 namespace NexScreen.Core.Protocol;
 
@@ -67,9 +68,16 @@ internal sealed record HelloMessage(
     int Protocol, string Device, int Width, int Height, int Dpi, bool Paired = false, int RefreshRate = 0,
     bool Audio = false);
 
-/// <summary>Host → cliente, respuesta al Hello. El tamaño real del video lo informa el decoder.</summary>
+/// <summary>
+/// Host â†’ cliente, respuesta al Hello. El tamaÃ±o real del video lo informa el decoder.
+/// <see cref="Audio"/>: formato del audio, presente solo si el host lo va a enviar.
+/// <see cref="Notice"/>: aviso opcional para mostrarle al usuario (por ejemplo, por quÃ© la sesiÃ³n sale en
+/// espejo). Se omite si no hay; las apps anteriores a la 0.6.0 lo ignoran.
+/// </summary>
 internal sealed record ConfigMessage(
-    int Protocol, string Codec, int MaxWidth, int MaxHeight, int Fps, AudioConfig? Audio = null);
+    int Protocol, string Codec, int MaxWidth, int MaxHeight, int Fps,
+    AudioConfig? Audio = null,
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] string? Notice = null);
 
 /// <summary>Formato del audio que sigue en mensajes AUDIO. Presente en CONFIG solo si el host lo va a enviar.</summary>
 internal sealed record AudioConfig(string Codec, int SampleRate, int Channels);
