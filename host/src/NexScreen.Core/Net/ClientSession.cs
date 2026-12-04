@@ -36,7 +36,7 @@ internal sealed class ClientSession
         var bitrate = _options.ScaleBitrate
             ? StreamTuning.ScaleBitrate(_options.BitrateMbps, maxWidth, maxHeight, fps)
             : _options.BitrateMbps;
-        // Solo si el usuario lo activÃ³ y la app sabe reproducirlo (las anteriores no lo anuncian en HELLO).
+        // Solo si el usuario lo activó y la app sabe reproducirlo (las anteriores no lo anuncian en HELLO).
         var audio = _options.Audio && hello.Audio
             ? new AudioConfig("pcm_s16le", WasapiLoopback.SampleRate, WasapiLoopback.Channels)
             : null;

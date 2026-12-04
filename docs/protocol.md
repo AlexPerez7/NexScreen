@@ -33,8 +33,8 @@ Enteros en big-endian. Payload máximo: 16 MiB.
 
 | Tipo | Nombre | Dirección | Payload |
 |------|--------|-----------|---------|
-| 0x01 | HELLO  | tablet â†’ host | JSON `{"protocol":2,"device":"samsung SM-X510","width":2304,"height":1440,"dpi":280,"refreshRate":90,"paired":true,"audio":true}` |
-| 0x02 | CONFIG | host â†’ tablet | JSON `{"protocol":2,"codec":"h264","maxWidth":2304,"maxHeight":1440,"fps":60,"audio":{"codec":"pcm_s16le","sampleRate":48000,"channels":2}}` (`audio` solo si se envÃ­a); opcional `"notice":"..."` |
+| 0x01 | HELLO  | tablet → host | JSON `{"protocol":2,"device":"samsung SM-X510","width":2304,"height":1440,"dpi":280,"refreshRate":90,"paired":true,"audio":true}` |
+| 0x02 | CONFIG | host → tablet | JSON `{"protocol":2,"codec":"h264","maxWidth":2304,"maxHeight":1440,"fps":60,"audio":{"codec":"pcm_s16le","sampleRate":48000,"channels":2}}` (`audio` solo si se envía); opcional `"notice":"..."` |
 | 0x03 | PAIR_REQUIRED | host → tablet | JSON `{"host":"ALEXP-PC"}` (solo WiFi) |
 | 0x04 | PAIR | tablet → host | JSON `{"proof":"<hex>"}` |
 | 0x05 | PAIR_RESULT | host → tablet | JSON `{"ok":false,"error":"Código incorrecto.","retry":true}` |

@@ -69,9 +69,9 @@ internal sealed record HelloMessage(
     bool Audio = false);
 
 /// <summary>
-/// Host â†’ cliente, respuesta al Hello. El tamaÃ±o real del video lo informa el decoder.
+/// Host → cliente, respuesta al Hello. El tamaño real del video lo informa el decoder.
 /// <see cref="Audio"/>: formato del audio, presente solo si el host lo va a enviar.
-/// <see cref="Notice"/>: aviso opcional para mostrarle al usuario (por ejemplo, por quÃ© la sesiÃ³n sale en
+/// <see cref="Notice"/>: aviso opcional para mostrarle al usuario (por ejemplo, por qué la sesión sale en
 /// espejo). Se omite si no hay; las apps anteriores a la 0.6.0 lo ignoran.
 /// </summary>
 internal sealed record ConfigMessage(
