@@ -57,8 +57,12 @@ internal sealed class ClientSession
                 Log.Warn($"No se pudo extender el escritorio ({ex.Message}); la sesión sigue en espejo");
                 DetachVirtualDisplay(rememberPosition: false);
                 extend = false;
-                notice = ExtendFailedNotice;
-                _observer.OnVirtualDisplayFailed(ex.Message);
+                // Si el driver no está sano, ResolveExtend ya avisó (y puso un aviso más claro): no repetir.
+                if (VirtualDisplayDriver.Check() == DriverState.Working)
+                {
+                    notice = ExtendFailedNotice;
+                    _observer.OnVirtualDisplayFailed(ex.Message);
+                }
             }
         }
 
@@ -107,10 +111,10 @@ internal sealed class ClientSession
     {
         var driver = VirtualDisplayDriver.Check();
         var mode = _options.ResolveMode(driver == DriverState.Working);
-        if (driver == DriverState.Broken && _options.Mode != ScreenMode.Mirror)
+        if (driver != DriverState.Working && _options.Mode != ScreenMode.Mirror)
         {
-            Log.Warn(HostStartup.BrokenDriverMessage);
-            _observer.OnVirtualDisplayUnavailable();
+            Log.Warn(driver == DriverState.Broken ? HostStartup.BrokenDriverMessage : HostStartup.NotInstalledDriverMessage);
+            _observer.OnVirtualDisplayUnavailable(driver);
         }
 
         if (mode == ScreenMode.Mirror) Log.Info($"Modo espejo: se captura el monitor {_options.Monitor}");

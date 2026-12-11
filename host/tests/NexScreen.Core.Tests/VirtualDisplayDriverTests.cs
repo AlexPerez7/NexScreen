@@ -22,4 +22,20 @@ public class VirtualDisplayDriverTests
         Assert.False(VirtualDisplayDriver.IsDriverDevice(["ROOT\\OTRO"]));
         Assert.False(VirtualDisplayDriver.IsDriverDevice([]));
     }
+
+    [Fact]
+    public void InstallArgumentsQuoteEveryPathSoSpacesAreSafe()
+    {
+        var args = VirtualDisplayDriver.BuildInstallArguments(
+            @"C:\Program Files\NexScreen\driver\install-virtual-display.ps1",
+            @"C:\Program Files\NexScreen\driver\VirtualDisplayDriver.zip",
+            @"C:\Program Files\NexScreen\driver\nefcon.zip",
+            @"C:\ProgramData\NexScreen\install-virtual-display.log");
+
+        Assert.Contains("-File \"C:\\Program Files\\NexScreen\\driver\\install-virtual-display.ps1\"", args);
+        Assert.Contains("-DriverZip \"C:\\Program Files\\NexScreen\\driver\\VirtualDisplayDriver.zip\"", args);
+        Assert.Contains("-NefconZip \"C:\\Program Files\\NexScreen\\driver\\nefcon.zip\"", args);
+        Assert.Contains("-LogPath \"C:\\ProgramData\\NexScreen\\install-virtual-display.log\"", args);
+        Assert.Contains("-ExecutionPolicy Bypass", args);
+    }
 }

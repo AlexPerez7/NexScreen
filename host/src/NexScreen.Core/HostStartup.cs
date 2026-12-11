@@ -29,15 +29,11 @@ internal static class HostStartup
             return null;
         }
 
-        if (driver == DriverState.NotInstalled)
+        if (driver != DriverState.Working)
         {
-            return "El modo extendido requiere el monitor virtual: ejecuta scripts\\install-virtual-display.ps1 como administrador";
-        }
-
-        if (driver == DriverState.Broken)
-        {
-            // Arrancar igual: así la bandeja puede ofrecer repararlo y cada conexión vuelve a comprobarlo.
-            Log.Warn(BrokenDriverMessage);
+            // Arrancar igual: así la bandeja puede ofrecer repararlo o reinstalarlo, y cada conexión
+            // vuelve a comprobarlo (mientras tanto el dispositivo sale en espejo, con un aviso).
+            Log.Warn(driver == DriverState.Broken ? BrokenDriverMessage : NotInstalledDriverMessage);
             return null;
         }
 
@@ -52,6 +48,10 @@ internal static class HostStartup
     public const string BrokenDriverMessage =
         "El driver del monitor virtual está instalado pero no responde (suele pasar tras actualizar Windows). " +
         "Usa \"Reparar monitor virtual\" en el menú de la bandeja";
+
+    public const string NotInstalledDriverMessage =
+        "El monitor virtual no está instalado (puede haberlo quitado una actualización de Windows). " +
+        "Usa \"Reparar monitor virtual\" en el menú de la bandeja para reinstalarlo";
 
     public static string PositionName(DisplayPosition position) => position switch
     {

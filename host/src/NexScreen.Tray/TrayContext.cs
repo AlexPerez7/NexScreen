@@ -278,24 +278,40 @@ internal sealed class TrayContext : ApplicationContext, IStreamObserver, IUsbObs
 
         if (_usb is null) StartUsbAutoConnect(options.Port);
 
-        // Si el driver quedó roto (típico tras actualizar Windows), ofrecer repararlo ahora.
-        if (await Task.Run(VirtualDisplayDriver.Check) == DriverState.Broken) OfferRepair();
+        // Si el driver quedó roto o desapareció (típico tras actualizar Windows), ofrecer arreglarlo ahora.
+        // Quien eligió siempre espejo no lo necesita.
+        var driver = await Task.Run(VirtualDisplayDriver.Check);
+        if (driver != DriverState.Working && _settings.Mode != ScreenMode.Mirror) OfferRepair(driver);
     }
 
     /// <summary>
-    /// Pregunta una vez si se repara el monitor virtual (pide permisos de administrador, por eso no se
-    /// hace sin confirmar). Si el usuario dice que no, las veces siguientes solo se muestra el globo.
+    /// Pregunta una vez si se repara (o reinstala) el monitor virtual (pide permisos de administrador,
+    /// por eso no se hace sin confirmar). Si el usuario dice que no, las veces siguientes solo se
+    /// muestra el globo; con el driver desinstalado la negativa se recuerda entre ejecuciones.
     /// </summary>
-    private void OfferRepair()
+    private void OfferRepair(DriverState state)
     {
         if (_repairOffered || _repairing || _exiting) return;
+        if (state == DriverState.NotInstalled && _settings.DriverInstallDeclined) return;
         _repairOffered = true;
+        var message = state == DriverState.NotInstalled
+            ? "El monitor virtual de NexScreen no está instalado (puede haberlo quitado una actualización de Windows), " +
+              "así que el dispositivo no puede extender el escritorio.\n\n" +
+              "¿Quieres instalarlo de nuevo ahora? Windows te pedirá permiso de administrador."
+            : "El monitor virtual de NexScreen no está funcionando (suele pasar después de actualizar Windows), " +
+              "así que el dispositivo no puede extender el escritorio.\n\n" +
+              "¿Quieres repararlo ahora? Windows te pedirá permiso de administrador.";
         var answer = MessageBox.Show(
-            "El monitor virtual de NexScreen no está funcionando (suele pasar después de actualizar Windows), " +
-            "así que el dispositivo no puede extender el escritorio.\n\n" +
-            "¿Quieres repararlo ahora? Windows te pedirá permiso de administrador.",
-            "NexScreen", MessageBoxButtons.YesNo, MessageBoxIcon.Warning, MessageBoxDefaultButton.Button1);
-        if (answer == DialogResult.Yes) _ = RepairVirtualDisplayAsync();
+            message, "NexScreen", MessageBoxButtons.YesNo, MessageBoxIcon.Warning, MessageBoxDefaultButton.Button1);
+        if (answer == DialogResult.Yes)
+        {
+            _ = RepairVirtualDisplayAsync();
+        }
+        else if (state == DriverState.NotInstalled)
+        {
+            _settings.DriverInstallDeclined = true;
+            _settings.Save();
+        }
     }
 
     private void StartUsbAutoConnect(int port)
@@ -628,17 +644,22 @@ internal sealed class TrayContext : ApplicationContext, IStreamObserver, IUsbObs
         }
     }, null);
 
-    void IStreamObserver.OnVirtualDisplayUnavailable() => _ui.Post(_ =>
+    void IStreamObserver.OnVirtualDisplayUnavailable(DriverState state) => _ui.Post(_ =>
     {
-        if (!_repairOffered)
+        if (_exiting) return;
+        if (!_repairOffered && !(state == DriverState.NotInstalled && _settings.DriverInstallDeclined))
         {
-            OfferRepair();
+            OfferRepair(state);
             return;
         }
 
-        ShowBalloon(15_000, "El monitor virtual no funciona",
-            "El driver está instalado pero no responde, así que el dispositivo no puede extender el escritorio. " +
-            "Haz clic aquí para repararlo.",
+        // Un solo globo cada 5 minutos aunque el dispositivo se reconecte sin parar.
+        if (!_failureNotices.ShouldShow("driver:" + state, DateTime.UtcNow)) return;
+        ShowBalloon(15_000,
+            state == DriverState.NotInstalled ? "Falta el monitor virtual" : "El monitor virtual no funciona",
+            state == DriverState.NotInstalled
+                ? "El driver no está instalado, así que el dispositivo no puede extender el escritorio. Haz clic aquí para instalarlo de nuevo."
+                : "El driver está instalado pero no responde, así que el dispositivo no puede extender el escritorio. Haz clic aquí para repararlo.",
             ToolTipIcon.Warning, onClick: () => _ = RepairVirtualDisplayAsync());
     }, null);
 
@@ -659,34 +680,45 @@ internal sealed class TrayContext : ApplicationContext, IStreamObserver, IUsbObs
                 return;
             }
 
-            if (state == DriverState.NotInstalled)
-            {
-                ShowBalloon(10_000, "Falta el monitor virtual",
-                    "El driver no está instalado. Reinstala NexScreen o ejecuta scripts\\install-virtual-display.ps1 como administrador.",
-                    ToolTipIcon.Warning);
-                return;
-            }
-
-            ShowBalloon(8_000, "NexScreen", "Reparando el monitor virtual… acepta el permiso de administrador.", ToolTipIcon.Info);
-            var result = await VirtualDisplayDriver.RepairAsync(_appCts.Token);
+            // Sin dispositivo del driver no hay nada que reiniciar: hay que reinstalarlo.
+            var reinstall = state == DriverState.NotInstalled;
+            ShowBalloon(8_000, "NexScreen",
+                reinstall ? "Instalando el monitor virtual… acepta el permiso de administrador."
+                          : "Reparando el monitor virtual… acepta el permiso de administrador.",
+                ToolTipIcon.Info);
+            var result = reinstall
+                ? await VirtualDisplayDriver.InstallAsync(_appCts.Token)
+                : await VirtualDisplayDriver.RepairAsync(_appCts.Token);
             switch (result)
             {
                 case RepairResult.Repaired:
                     _repairOffered = false; // si vuelve a caerse más adelante, se pregunta de nuevo
+                    if (_settings.DriverInstallDeclined)
+                    {
+                        _settings.DriverInstallDeclined = false;
+                        _settings.Save();
+                    }
+
                     var server = _server;
                     var reconnect = server?.HasActiveSession == true;
                     if (reconnect) await server!.EndSessionAsync();
-                    ShowBalloon(8_000, "Monitor virtual reparado",
+                    ShowBalloon(8_000, reinstall ? "Monitor virtual instalado" : "Monitor virtual reparado",
                         reconnect ? "Se cerró la conexión: vuelve a conectar el dispositivo para extender el escritorio."
                                   : "Ya puedes conectar el dispositivo.",
                         ToolTipIcon.Info);
                     break;
                 case RepairResult.Cancelled:
-                    ShowBalloon(5_000, "NexScreen", "Reparación cancelada: hace falta el permiso de administrador.", ToolTipIcon.Warning);
+                    ShowBalloon(5_000, "NexScreen", "Cancelado: hace falta el permiso de administrador.", ToolTipIcon.Warning);
+                    break;
+                case RepairResult.InstallerMissing:
+                    ShowBalloon(12_000, "No se pudo instalar el monitor virtual",
+                        "Falta la carpeta \"driver\" de NexScreen. Vuelve a ejecutar el instalador de NexScreen.",
+                        ToolTipIcon.Error);
                     break;
                 default:
-                    ShowBalloon(12_000, "No se pudo reparar el monitor virtual",
-                        "El driver sigue sin responder. Reinicia el PC o reinstala con scripts\\install-virtual-display.ps1 (como administrador).",
+                    ShowBalloon(12_000, reinstall ? "No se pudo instalar el monitor virtual" : "No se pudo reparar el monitor virtual",
+                        reinstall ? "El driver sigue sin aparecer. Abre el registro de NexScreen o reinicia el PC y vuelve a intentarlo."
+                                  : "El driver sigue sin responder. Reinicia el PC o vuelve a ejecutar el instalador de NexScreen.",
                         ToolTipIcon.Error);
                     break;
             }

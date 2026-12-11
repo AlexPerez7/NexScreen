@@ -27,10 +27,11 @@ internal interface IStreamObserver
     void OnPairingFinished(string device, bool paired);
 
     /// <summary>
-    /// El driver del monitor virtual está instalado pero no responde: la conexión sale en espejo (o
-    /// falla, si se pidió extender). La interfaz puede ofrecer repararlo.
+    /// El monitor virtual no se puede usar y el usuario no pidió espejo: <see cref="DriverState.Broken"/>
+    /// (instalado pero no responde) o <see cref="DriverState.NotInstalled"/> (desapareció). La conexión
+    /// sale en espejo. La interfaz puede ofrecer repararlo o reinstalarlo.
     /// </summary>
-    void OnVirtualDisplayUnavailable()
+    void OnVirtualDisplayUnavailable(Display.DriverState state)
     {
     }
 

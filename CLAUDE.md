@@ -166,6 +166,11 @@ host\src\NexScreen.Host\bin\Debug\net8.0-windows\nexscreen-host.exe --list-displ
   `HostOptions.ResolveMode` no modifica `Mode`. Con el driver roto avisa por
   `IStreamObserver.OnVirtualDisplayUnavailable` y la bandeja ofrece "Reparar monitor virtual".
   La bandeja pregunta (MessageBox, una vez por ejecución; se rearma tras reparar) antes de pedir UAC.
+  **Driver desinstalado** (`NotInstalled`): "Reparar monitor virtual" lo reinstala con
+  `VirtualDisplayDriver.InstallAsync` (script y zips de `{app}\driver`, como el instalador; en
+  compilaciones de desarrollo esa carpeta no existe). `HostStartup.Prepare` ya no falla con `Extend` y
+  sin driver: arranca y sale en espejo. Si fallar al extender no es culpa del driver, la sesión sigue
+  en espejo y avisa por `OnVirtualDisplayFailed` (nunca se corta la sesión: la tablet reconectaría en bucle).
   Si sale en espejo sin que el usuario lo pidiera, CONFIG lleva `notice` y la app lo muestra en un
   Toast (`ClientSession.MirrorNotice`; está en los cuatro lugares del protocolo).
 - **Escala (DPI) por monitor:** no hay API pública. Se usa la interna de Configuración →

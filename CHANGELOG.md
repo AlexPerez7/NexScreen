@@ -5,6 +5,15 @@ Lo nuevo de cada versión de NexScreen. Cada release de GitHub muestra la secci�
 
 ## [0.8.1] - sin publicar
 
+### Mejoras
+
+- **"Reparar monitor virtual" también reinstala el driver.** Si una actualización de Windows
+  lo quita por completo, la bandeja lo avisa (al abrir y al conectar el dispositivo) y puede
+  volver a instalarlo con los mismos paquetes verificados del instalador, con tu permiso de
+  administrador. Si dices que no al abrir, no vuelve a preguntar; sigue disponible en el menú.
+- Con el modo "Extender" elegido y el driver desinstalado, NexScreen ya no se queda sin
+  arrancar: abre igual y el dispositivo sale en espejo con un aviso.
+
 ### Correcciones
 
 - **Si no se puede extender el escritorio, el dispositivo ya no se reconecta sin parar.** Antes,

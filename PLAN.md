@@ -61,7 +61,17 @@ un solo globo del tipo "El dispositivo no logra conectarse: <motivo>. Clic para 
 
 </details>
 
-### R3. Driver desinstalado: espejo silencioso y sin forma de reinstalarlo — Alta, M
+### R3. Driver desinstalado: espejo silencioso y sin forma de reinstalarlo — ✅ hecho (sin publicar, 0.8.1)
+
+Implementado: `VirtualDisplayDriver.InstallAsync` corre con `runas` el script de `{app}\driver` con
+los zips del instalador; "Reparar monitor virtual" lo usa si el dispositivo del driver no existe;
+`OnVirtualDisplayUnavailable(DriverState)` avisa también con `NotInstalled` (globo cada 5 min);
+`HostStartup.Prepare` ya no se niega a arrancar con `Extend` y sin driver. Con "No" al preguntar,
+`DriverInstallDeclined` en `settings.json` evita volver a preguntar al abrir. **Sin probar de punta a
+punta** (hace falta desinstalar el driver y aceptar el UAC); solo compila y hay una prueba de los
+argumentos.
+
+<details><summary>Notas originales</summary>
 
 **Qué pasa:**
 - Con el driver `NotInstalled` y modo Auto, el host sale en espejo sin decir nada en el PC (solo el
@@ -77,6 +87,8 @@ un solo globo del tipo "El dispositivo no logra conectarse: <motivo>. Clic para 
 `{app}\driver`) y, al terminar, `RELOAD_DRIVER` + cerrar la sesión para que se reconecte
 extendida. Ofrecerlo al arrancar y en la conexión tanto con `Broken` como con `NotInstalled`. Con
 `Mode = Extend` y sin driver, arrancar en espejo con aviso en vez de no arrancar.
+
+</details>
 
 ### R4. `vdd_settings.xml` faltante, corrupto o sin permisos — Media, S
 

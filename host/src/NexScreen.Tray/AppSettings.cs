@@ -27,6 +27,9 @@ internal sealed class AppSettings
 
     public ScreenMode Mode { get; set; } = ScreenMode.Auto;
 
+    /// <summary>El usuario dijo que no a reinstalar el monitor virtual desinstalado: no volver a preguntar al abrir.</summary>
+    public bool DriverInstallDeclined { get; set; }
+
     /// <summary>Null: recordar la última posición en la que el usuario dejó la tablet.</summary>
     public DisplayPosition? Position { get; set; }
 
