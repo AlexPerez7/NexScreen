@@ -257,7 +257,8 @@ class StreamActivity : AppCompatActivity(), SurfaceHolder.Callback, StreamClient
     }
 
     override fun onConnected() = runOnUiThread {
-        reconnectAttempts = 0
+        // No se reinicia el contador aquí: el CONFIG llega aunque el host después no logre dar
+        // video, y así un fallo permanente reconectaba para siempre. Se reinicia con el primer video.
         binding.status.text = getString(R.string.status_waiting_video)
     }
 
@@ -268,6 +269,7 @@ class StreamActivity : AppCompatActivity(), SurfaceHolder.Callback, StreamClient
     override fun onVideoSize(width: Int, height: Int) = runOnUiThread {
         videoWidth = width
         videoHeight = height
+        reconnectAttempts = 0 // llegó video de verdad: la conexión funciona
         binding.status.isVisible = false
         fitSurfaceToVideo()
     }
@@ -301,17 +303,20 @@ class StreamActivity : AppCompatActivity(), SurfaceHolder.Callback, StreamClient
             return@runOnUiThread
         }
 
+        // Esperas crecientes (1,5 s, 3 s, 4,5 s… hasta 10 s): no martillar al host si algo falla siempre.
+        val delay = minOf(RECONNECT_DELAY_MS * (reconnectAttempts + 1), MAX_RECONNECT_DELAY_MS)
         reconnectAttempts++
         binding.status.text = getString(R.string.status_reconnecting)
         binding.status.isVisible = true
-        handler.postDelayed(::startClient, RECONNECT_DELAY_MS)
+        handler.postDelayed(::startClient, delay)
     }
 
     companion object {
         private const val RECONNECT_DELAY_MS = 1500L
+        private const val MAX_RECONNECT_DELAY_MS = 10_000L
         private const val DEFAULT_REFRESH_RATE = 60
 
-        /** ~30 s de reintentos. */
+        /** ~3 min de reintentos con esperas crecientes (el host puede tardar en reiniciarse). */
         private const val MAX_RECONNECT_ATTEMPTS = 20
 
         const val EXTRA_HOST = "host"

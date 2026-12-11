@@ -5,6 +5,129 @@ prioridad. Cada una trae notas técnicas para retomarla sin redescubrir el conte
 
 Esfuerzo estimado: **S** (horas), **M** (un par de días), **L** (una semana o más).
 
+## Robustez: fallos del entorno (antes que las ideas nuevas)
+
+Surgió del incidente del 2026-12-11 (PC del trabajo, 0.8.0): una actualización de Windows quitó el
+dispositivo del driver del monitor virtual. NexScreen pasó a espejo, y al reinstalar el driver el
+host entró en un bucle: la tablet se reconectaba cada ~1,6 s y cada intento mostraba un globo
+"Dispositivo desconectado". El patrón común: **un estado del sistema que cambia por fuera de
+NexScreen (driver, XML, firewall, archivos) se convierte en un error que corta la sesión, y nada
+frena los reintentos**. Regla para lo que sigue: si se puede seguir en un modo peor (espejo), se
+sigue y se avisa una vez; nunca cortar la sesión por algo que reconectar no arregla.
+
+### R1. Fallo al agregar el monitor virtual = bucle infinito de reconexión — ✅ hecho (sin publicar, 0.8.1)
+
+Implementado: `ClientSession` agrega el monitor antes del CONFIG y, si falla, sigue en espejo con
+`notice` (`ExtendFailedNotice`) y avisa por `IStreamObserver.OnVirtualDisplayFailed`; la app reinicia
+`reconnectAttempts` con el primer video y espera 1,5 s, 3 s… hasta 10 s. **Sin probar con la
+tablet** (solo compila y pasan los tests): falta simular el fallo (p. ej. quitar la resolución del
+driver) y ver que sale en espejo con el aviso y sin bucle.
+
+<details><summary>Notas originales</summary>
+
+**Qué pasa:** cualquier excepción en `VirtualDisplay.AttachAsync` (resolución que el driver no
+publica, timeout de 10 s tras `RELOAD_DRIVER`, `vdd_settings.xml` ilegible, CCD que falla) termina
+la sesión en `StreamServer.RunSessionAsync`. La tablet reintenta y falla igual, sin fin: en
+`StreamActivity.onConnected` se pone `reconnectAttempts = 0`, y `onConnected` llega con el CONFIG,
+**antes** de que el host intente agregar el monitor. El tope de 20 intentos nunca se alcanza.
+
+**Solución:**
+- Host (`ClientSession.RunAsync`): si `AttachAsync` falla, seguir en esa misma sesión en espejo
+  con `notice` (como con el driver roto) y avisar una vez en la bandeja (`OnVirtualDisplayUnavailable`
+  con el motivo). Recién la próxima conexión vuelve a intentar extender.
+- App: poner `reconnectAttempts = 0` recién con el primer cuadro (`onVideoSize`), no con el CONFIG,
+  y espaciar los reintentos (1,5 s, 3 s, 6 s… hasta 15 s).
+- ✅ Parcial (sin publicar): si el XML ya tiene la resolución pero el driver no la ofrece, el host
+  recarga el driver en vez de lanzar el error (`VirtualDisplay.AttachAsync`).
+
+</details>
+
+### R2. Globos repetidos en cada reintento — ✅ hecho (sin publicar, 0.8.1)
+
+Implementado: "conectado" se avisa recién con la sesión lista, y `NoticeThrottle` (5 min, con tests)
+filtra los globos repetidos de desconexión y de fallo del monitor virtual. No se hizo el globo
+resumen de "varios fallos seguidos": con el filtro alcanza.
+
+<details><summary>Notas originales</summary>
+
+**Qué pasa:** `OnClientConnected` se llama antes de agregar el monitor, así que cada intento
+fallido muestra "Dispositivo conectado" y después "Dispositivo desconectado: <motivo>"
+(`TrayContext.OnClientDisconnected`). Windows los encola y siguen apareciendo minutos después de
+que el problema se resolvió.
+
+**Solución:** avisar "conectado" recién con el primer cuadro enviado; no repetir el mismo motivo de
+desconexión dentro de unos minutos (guardar el último motivo y su hora); con varios fallos seguidos,
+un solo globo del tipo "El dispositivo no logra conectarse: <motivo>. Clic para ver el registro".
+
+</details>
+
+### R3. Driver desinstalado: espejo silencioso y sin forma de reinstalarlo — Alta, M
+
+**Qué pasa:**
+- Con el driver `NotInstalled` y modo Auto, el host sale en espejo sin decir nada en el PC (solo el
+  Toast de la tablet). La bandeja solo ofrece reparar cuando está `Broken`.
+- "Reparar monitor virtual" con `NotInstalled` solo dice que se reinstale con
+  `scripts\install-virtual-display.ps1`, ruta que no existe en una instalación (el script está en
+  `C:\Program Files\NexScreen\driver\`).
+- Si el usuario eligió "Extender" a mano (`Mode = Extend`) y falta el driver, `HostStartup.Prepare`
+  devuelve error y **el servidor no arranca**: ni siquiera queda el espejo.
+
+**Solución:** que "Reparar" también reinstale: correr con `runas` el mismo comando que usa el
+`.iss` (`install-virtual-display.ps1 -DriverZip … -NefconZip … -LogPath …` con los zips de
+`{app}\driver`) y, al terminar, `RELOAD_DRIVER` + cerrar la sesión para que se reconecte
+extendida. Ofrecerlo al arrancar y en la conexión tanto con `Broken` como con `NotInstalled`. Con
+`Mode = Extend` y sin driver, arrancar en espejo con aviso en vez de no arrancar.
+
+### R4. `vdd_settings.xml` faltante, corrupto o sin permisos — Media, S
+
+**Qué pasa:** `VddSettings.EnsureResolution` hace `XDocument.Load` sin protección. Si el archivo
+falta, está corrupto o perdió el permiso de escritura (una reinstalación del driver lo puede
+reescribir), la excepción corta la sesión. `XmlException` ni siquiera está en el filtro de
+`RunSessionAsync`: se registra como "Error inesperado". Con R1 eso termina en el bucle.
+
+**Solución:** si no se puede leer, recrearlo con la plantilla del script de instalación; si no se
+puede escribir, avisar con la causa ("sin permiso de escritura en C:\VirtualDisplayDriver") y
+caer a espejo (R1).
+
+### R5. Sin ffmpeg NexScreen no arranca, aunque el pipeline nativo no lo use — Media, S
+
+**Qué pasa:** `HostStartup.Prepare` exige ffmpeg. Si un antivirus lo pone en cuarentena o se borra,
+la bandeja queda en "No se pudo iniciar", aunque el encoder nativo (el primero de la cadena)
+funcionaría.
+
+**Solución:** convertirlo en advertencia: arrancar y quitar los encoders de ffmpeg de la cadena;
+solo fallar en la conexión si ningún encoder arranca, con un mensaje que diga que falta ffmpeg.
+
+### R6. WiFi en una red "Pública": la tablet no encuentra el PC y nadie avisa — Media, S/M
+
+**Qué pasa:** las reglas del firewall (`allow-firewall.ps1`) son solo para Dominio y Privada. Si
+Windows marca la red como Pública (pasó en el PC personal el 2026-10-15), el descubrimiento y la
+conexión por WiFi fallan sin error en el host. El script avisa solo al instalar.
+
+**Solución:** al arrancar y cuando cambia la red (`NetworkChange.NetworkAddressChanged`), consultar
+el perfil (`INetworkListManager` o WMI `MSFT_NetConnectionProfile`). Si es Público, mostrar en el
+menú "La red WiFi es Pública: la tablet no podrá conectarse por WiFi" con un enlace a la
+configuración de red. Por USB no afecta.
+
+### R7. Archivos de estado escritos sin atomicidad — Baja, S
+
+**Qué pasa:** `settings.json`, `paired-devices.json` y `host-state.json` se escriben con
+`File.WriteAllText`. Un corte de luz o un cierre forzado a mitad del guardado deja JSON truncado; al
+leerlo se usan valores por defecto en silencio. En `paired-devices.json` eso significa que todas las
+tablets tienen que volver a emparejarse.
+
+**Solución:** escribir a `*.tmp` y `File.Replace` (o `File.Move` con sobrescritura). Si la lectura
+falla, renombrar el archivo a `*.bad` (no pisarlo con el próximo guardado) y registrarlo.
+
+### R8. Monitor virtual huérfano si el host se cierra a la fuerza — Baja, S
+
+**Qué pasa:** si NexScreen se cae o se mata con una sesión extendida, el monitor virtual queda en
+el escritorio sin tablet: las ventanas que estaban ahí quedan en una pantalla invisible hasta el
+próximo arranque (`HostStartup.Prepare` lo quita).
+
+**Solución:** quitarlo también en `AppDomain.UnhandledException` y al cerrar la sesión de Windows.
+No cubre un `kill`; para eso, documentar Win+P → "Solo pantalla del PC".
+
 ## Prioridad alta
 
 ### 1. Seguridad de la conexión por WiFi — ✅ hecho

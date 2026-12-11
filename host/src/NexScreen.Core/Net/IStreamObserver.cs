@@ -33,6 +33,14 @@ internal interface IStreamObserver
     void OnVirtualDisplayUnavailable()
     {
     }
+
+    /// <summary>
+    /// No se pudo agregar el monitor virtual en esta conexión (con el driver sano): la sesión sigue en
+    /// espejo. Reparar el driver no ayuda; hay que mirar el motivo.
+    /// </summary>
+    void OnVirtualDisplayFailed(string reason)
+    {
+    }
 }
 
 internal sealed class NullStreamObserver : IStreamObserver

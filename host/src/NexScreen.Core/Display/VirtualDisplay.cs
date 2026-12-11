@@ -39,13 +39,12 @@ internal static class VirtualDisplay
 
         if (!HasMode(display.DeviceName, width, height, refreshRate))
         {
-            if (!VddSettings.EnsureResolution(width, height, refreshRate))
-            {
-                throw new InvalidOperationException(
-                    $"El driver no ofrece {width}x{height}@{refreshRate} aunque está en {VddSettings.DefaultPath}");
-            }
-
-            Log.Info($"Agregando {width}x{height}@{refreshRate} al monitor virtual y recargando el driver");
+            // Si el XML ya la tiene pero el driver no la ofrece (p. ej. recién reinstalado, con la
+            // configuración vieja cargada), alcanza con recargar el driver.
+            var added = VddSettings.EnsureResolution(width, height, refreshRate);
+            Log.Info(added
+                ? $"Agregando {width}x{height}@{refreshRate} al monitor virtual y recargando el driver"
+                : $"El driver no ofrece {width}x{height}@{refreshRate} aunque está en {VddSettings.DefaultPath}: recargándolo");
             await VddSettings.SendCommandAsync("RELOAD_DRIVER", ct).ConfigureAwait(false);
             // Al recargar, el adaptador puede reaparecer con otro nombre (\\.\DISPLAYn).
             await WaitUntilAsync(

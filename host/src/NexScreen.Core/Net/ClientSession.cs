@@ -40,29 +40,35 @@ internal sealed class ClientSession
         var audio = _options.Audio && hello.Audio
             ? new AudioConfig("pcm_s16le", WasapiLoopback.SampleRate, WasapiLoopback.Channels)
             : null;
-        // Antes del CONFIG: si sale en espejo por culpa del driver, la tablet recibe el aviso.
         var (extend, notice) = ResolveExtend();
+
+        // El monitor virtual se agrega antes del CONFIG: si falla, la sesión sigue en espejo y la
+        // tablet recibe el aviso en ese mismo mensaje. Cortar la sesión no arregla nada (la tablet
+        // se reconectaría y fallaría igual, en bucle).
+        Func<CaptureTarget> resolveTarget = () => DxgiOutputs.ByIndex(_options.Monitor);
+        if (extend)
+        {
+            try
+            {
+                resolveTarget = await AttachVirtualDisplayAsync(maxWidth, maxHeight, fps, hello.Dpi, ct).ConfigureAwait(false);
+            }
+            catch (Exception ex) when (ex is not OperationCanceledException)
+            {
+                Log.Warn($"No se pudo extender el escritorio ({ex.Message}); la sesión sigue en espejo");
+                DetachVirtualDisplay(rememberPosition: false);
+                extend = false;
+                notice = ExtendFailedNotice;
+                _observer.OnVirtualDisplayFailed(ex.Message);
+            }
+        }
+
         await channel.WriteJsonAsync(
             MessageType.Config,
             new ConfigMessage(Wire.Version, "h264", maxWidth, maxHeight, fps, audio, notice),
             ct).ConfigureAwait(false);
 
+        // Recién ahora está todo listo: así un intento que falla no muestra "conectado" cada vez.
         _observer.OnClientConnected(hello.Device, maxWidth, maxHeight);
-
-        Func<CaptureTarget> resolveTarget = () => DxgiOutputs.ByIndex(_options.Monitor);
-        if (extend)
-        {
-            // Si el monitor virtual quedó en el escritorio (sesión anterior mal cerrada o agregado a mano), partir limpio.
-            DetachVirtualDisplay(rememberPosition: false);
-            // El monitor virtual toma la resolución y la frecuencia nativas del dispositivo: no hay escalado.
-            var gdiName = await VirtualDisplay.AttachAsync(maxWidth, maxHeight, fps, _options.Position, ct)
-                .ConfigureAwait(false);
-            // El índice DXGI puede cambiar si el usuario reordena las pantallas durante la sesión.
-            resolveTarget = () => VirtualDisplay.CaptureTarget(gdiName);
-            // Antes de empezar a capturar: cambiar la escala reconfigura la pantalla.
-            var scale = _options.AutoScale ? StreamTuning.AutoScalePercent(hello.Dpi) : _options.ScalePercent;
-            if (scale is { } percent) ApplyScale(percent);
-        }
 
         try
         {
@@ -73,6 +79,23 @@ internal sealed class ClientSession
         {
             if (extend) DetachVirtualDisplay(rememberPosition: true);
         }
+    }
+
+    internal const string ExtendFailedNotice =
+        "No se pudo extender el escritorio: se está espejando la pantalla principal. Revisa el registro de NexScreen en el PC.";
+
+    /// <summary>Agrega el monitor virtual con la resolución del dispositivo y devuelve cómo resolver su salida de captura.</summary>
+    private async Task<Func<CaptureTarget>> AttachVirtualDisplayAsync(int width, int height, int fps, int dpi, CancellationToken ct)
+    {
+        // Si el monitor virtual quedó en el escritorio (sesión anterior mal cerrada o agregado a mano), partir limpio.
+        DetachVirtualDisplay(rememberPosition: false);
+        // El monitor virtual toma la resolución y la frecuencia nativas del dispositivo: no hay escalado.
+        var gdiName = await VirtualDisplay.AttachAsync(width, height, fps, _options.Position, ct).ConfigureAwait(false);
+        // Antes de empezar a capturar: cambiar la escala reconfigura la pantalla.
+        var scale = _options.AutoScale ? StreamTuning.AutoScalePercent(dpi) : _options.ScalePercent;
+        if (scale is { } percent) ApplyScale(percent);
+        // El índice DXGI puede cambiar si el usuario reordena las pantallas durante la sesión.
+        return () => VirtualDisplay.CaptureTarget(gdiName);
     }
 
     /// <summary>

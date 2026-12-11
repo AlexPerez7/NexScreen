@@ -3,6 +3,25 @@
 Lo nuevo de cada versión de NexScreen. Cada release de GitHub muestra la sección de su versión
 (ver `scripts/release-notes.ps1`): **agregar la sección antes de crear el tag**.
 
+## [0.8.1] - sin publicar
+
+### Correcciones
+
+- **Si no se puede extender el escritorio, el dispositivo ya no se reconecta sin parar.** Antes,
+  cualquier fallo al agregar el monitor virtual (por ejemplo, justo después de reinstalar el
+  driver) cortaba la conexión; el dispositivo reintentaba cada pocos segundos y cada intento
+  mostraba un globo "Dispositivo desconectado". Ahora la conexión sigue en espejo, la app lo dice
+  en pantalla y la bandeja muestra un solo aviso con el motivo.
+- **Avisos sin repetir.** El globo de "Dispositivo desconectado" con el mismo motivo se muestra
+  como máximo una vez cada 5 minutos, y "Dispositivo conectado" solo cuando la conexión quedó
+  lista.
+- Si el driver tenía la configuración vieja (la resolución del dispositivo estaba en
+  `vdd_settings.xml` pero el driver no la ofrecía), NexScreen ahora lo recarga solo en vez de
+  fallar.
+- La app del dispositivo espera cada vez más entre reintentos (1,5 s hasta 10 s) y solo cuenta la
+  conexión como buena cuando llega video; así deja de insistir si algo falla siempre. Requiere la
+  app 0.8.1 en el dispositivo.
+
 ## [0.8.0] - 2026-11-20
 
 ### Novedades

@@ -56,6 +56,8 @@ internal sealed class TrayContext : ApplicationContext, IStreamObserver, IUsbObs
     private bool _updating;
     private bool _repairing;
     private bool _repairOffered;
+    // Si la tablet se reconecta fallando por el mismo motivo, un solo globo cada 5 minutos.
+    private readonly NoticeThrottle _failureNotices = new(TimeSpan.FromMinutes(5));
     private Action? _balloonClick;
     private PairingForm? _pairingForm;
     private CancellationTokenSource? _autoUpdateCts;
@@ -594,10 +596,18 @@ internal sealed class TrayContext : ApplicationContext, IStreamObserver, IUsbObs
         var device = _device;
         _device = null;
         SetState(TrayState.Waiting, "Esperando un dispositivo");
-        if (reason is not null && device is not null)
+        if (reason is not null && device is not null && _failureNotices.ShouldShow(reason, DateTime.UtcNow))
         {
             ShowBalloon(5_000, "Dispositivo desconectado", reason, ToolTipIcon.Warning);
         }
+    }, null);
+
+    void IStreamObserver.OnVirtualDisplayFailed(string reason) => _ui.Post(_ =>
+    {
+        if (_exiting || !_failureNotices.ShouldShow("virtual-display:" + reason, DateTime.UtcNow)) return;
+        ShowBalloon(10_000, "No se pudo extender el escritorio",
+            $"{reason}. El dispositivo muestra un espejo. Haz clic para abrir el registro.",
+            ToolTipIcon.Warning, onClick: OpenLog);
     }, null);
 
     void IStreamObserver.OnPairingStarted(string device, string pin, CancellationTokenSource cancel) => _ui.Post(_ =>
