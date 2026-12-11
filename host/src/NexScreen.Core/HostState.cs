@@ -29,6 +29,7 @@ internal sealed class HostState
         catch (Exception ex) when (ex is IOException or JsonException or UnauthorizedAccessException)
         {
             Log.Warn($"No se pudo leer {path}: {ex.Message}");
+            if (ex is JsonException && SafeFile.Quarantine(path) is { } bad) Log.Warn($"Se guardó una copia dañada en {bad}");
             return new HostState();
         }
     }
@@ -39,7 +40,7 @@ internal sealed class HostState
         try
         {
             Directory.CreateDirectory(Path.GetDirectoryName(path)!);
-            File.WriteAllText(path, JsonSerializer.Serialize(this, Json));
+            SafeFile.WriteAllText(path,JsonSerializer.Serialize(this, Json));
         }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
         {

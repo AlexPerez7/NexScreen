@@ -90,7 +90,11 @@ extendida. Ofrecerlo al arrancar y en la conexión tanto con `Broken` como con `
 
 </details>
 
-### R4. `vdd_settings.xml` faltante, corrupto o sin permisos — Media, S
+### R4. `vdd_settings.xml` faltante, corrupto o sin permisos — Media, S ✅
+
+*Hecho en 0.8.1:* `VddSettings.LoadOrRecreate` (plantilla igual a la del script, copia dañada como
+`.bad`); un fallo de escritura lanza `InvalidOperationException` con la causa y R1 lo deja en espejo.
+Probado en vivo con la tablet y un XML truncado.
 
 **Qué pasa:** `VddSettings.EnsureResolution` hace `XDocument.Load` sin protección. Si el archivo
 falta, está corrupto o perdió el permiso de escritura (una reinstalación del driver lo puede
@@ -129,7 +133,10 @@ el perfil (`INetworkListManager` o WMI `MSFT_NetConnectionProfile`). Si es Públ
 menú "La red WiFi es Pública: la tablet no podrá conectarse por WiFi" con un enlace a la
 configuración de red. Por USB no afecta.
 
-### R7. Archivos de estado escritos sin atomicidad — Baja, S
+### R7. Archivos de estado escritos sin atomicidad — Baja, S ✅
+
+*Hecho en 0.8.1:* `SafeFile.WriteAllText` (temporal + `File.Replace`) y `SafeFile.Quarantine`
+(`.bad`) en `settings.json`, `paired-devices.json` y `host-state.json`.
 
 **Qué pasa:** `settings.json`, `paired-devices.json` y `host-state.json` se escriben con
 `File.WriteAllText`. Un corte de luz o un cierre forzado a mitad del guardado deja JSON truncado; al
@@ -139,7 +146,10 @@ tablets tienen que volver a emparejarse.
 **Solución:** escribir a `*.tmp` y `File.Replace` (o `File.Move` con sobrescritura). Si la lectura
 falla, renombrar el archivo a `*.bad` (no pisarlo con el próximo guardado) y registrarlo.
 
-### R8. Monitor virtual huérfano si el host se cierra a la fuerza — Baja, S
+### R8. Monitor virtual huérfano si el host se cierra a la fuerza — Baja, S ✅ (parcial)
+
+*Hecho en 0.8.1:* `VirtualDisplay.RegisterEmergencyCleanup` quita el monitor en `ProcessExit` y en
+`UnhandledException` (bandeja y consola). Sin probar en vivo; un `kill` sigue sin cubrirse.
 
 **Qué pasa:** si NexScreen se cae o se mata con una sesión extendida, el monitor virtual queda en
 el escritorio sin tablet: las ventanas que estaban ahí quedan en una pantalla invisible hasta el

@@ -39,6 +39,7 @@ Log.Verbose = options.Verbose;
 var version = Assembly.GetExecutingAssembly().GetName().Version;
 Log.Info($"NexScreen host {version?.ToString(3)} (protocolo v{Wire.Version})");
 
+NexScreen.Core.Display.VirtualDisplay.RegisterEmergencyCleanup();
 if (HostStartup.Prepare(options) is { } error)
 {
     Log.Error(error);

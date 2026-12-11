@@ -30,6 +30,7 @@ internal static class Program
 
         Application.ThreadException += (_, e) => Log.Error($"Error no controlado: {e.Exception}");
         AppDomain.CurrentDomain.UnhandledException += (_, e) => Log.Error($"Error fatal: {e.ExceptionObject}");
+        NexScreen.Core.Display.VirtualDisplay.RegisterEmergencyCleanup();
 
         // Configura DPI por monitor (PerMonitorV2, ver el .csproj): las coordenadas de pantalla
         // del monitor virtual y del input quedan en píxeles físicos.

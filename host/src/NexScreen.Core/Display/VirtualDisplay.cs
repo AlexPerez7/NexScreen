@@ -94,6 +94,33 @@ internal static class VirtualDisplay
         if (DisplayConfig.DetachVirtual()) Log.Info("Monitor virtual quitado del escritorio");
     }
 
+    private static int _emergencyCleanupRegistered;
+
+    /// <summary>
+    /// Quita el monitor virtual si el proceso termina de forma inesperada (excepción no controlada,
+    /// cierre de sesión de Windows, Environment.Exit). Sin esto las ventanas que estaban en él quedan
+    /// en una pantalla invisible hasta el próximo arranque. No cubre un kill del proceso.
+    /// </summary>
+    public static void RegisterEmergencyCleanup()
+    {
+        if (Interlocked.Exchange(ref _emergencyCleanupRegistered, 1) == 1) return;
+        AppDomain.CurrentDomain.ProcessExit += (_, _) => EmergencyDetach();
+        AppDomain.CurrentDomain.UnhandledException += (_, _) => EmergencyDetach();
+    }
+
+    private static void EmergencyDetach()
+    {
+        try
+        {
+            Detach(rememberPosition: true);
+        }
+        catch (Exception ex)
+        {
+            // El proceso ya se está yendo: no hay nada más que hacer que dejar constancia.
+            Log.Warn($"No se pudo quitar el monitor virtual al salir: {ex.Message}");
+        }
+    }
+
     /// <summary>
     /// Guarda la posición actual del monitor virtual. Se llama al cerrar la sesión y también cuando
     /// el usuario reordena las pantallas, para no perderla si el host se cierra a la fuerza.

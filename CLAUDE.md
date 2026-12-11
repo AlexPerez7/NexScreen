@@ -173,6 +173,9 @@ host\src\NexScreen.Host\bin\Debug\net8.0-windows\nexscreen-host.exe --list-displ
   en espejo y avisa por `OnVirtualDisplayFailed` (nunca se corta la sesión: la tablet reconectaría en bucle).
   Si sale en espejo sin que el usuario lo pidiera, CONFIG lleva `notice` y la app lo muestra en un
   Toast (`ClientSession.MirrorNotice`; está en los cuatro lugares del protocolo).
+- **`vdd_settings.xml`:** `VddSettings.EnsureResolution` lo recrea si falta o está dañado (el viejo
+  queda como `.bad`). Los archivos de estado (`settings.json`, `paired-devices.json`,
+  `host-state.json`) se escriben con `SafeFile` (atómico) y, si no se pueden leer, también van a `.bad`.
 - **Escala (DPI) por monitor:** no hay API pública. Se usa la interna de Configuración →
   Pantalla: `DisplayConfigGet/SetDeviceInfo` con tipos -3/-4 (`DisplayConfig.cs`). Los valores
   son relativos a la escala recomendada por Windows (`DpiScale.cs`). Se aplica antes de capturar.

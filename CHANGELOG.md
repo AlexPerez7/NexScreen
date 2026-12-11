@@ -28,6 +28,16 @@ Lo nuevo de cada versión de NexScreen. Cada release de GitHub muestra la secci�
 - **Avisos sin repetir.** El globo de "Dispositivo desconectado" con el mismo motivo se muestra
   como máximo una vez cada 5 minutos, y "Dispositivo conectado" solo cuando la conexión quedó
   lista.
+- **Configuración del monitor virtual dañada o ausente.** Si `vdd_settings.xml` falta, está
+  corrupto o no tiene resoluciones, NexScreen lo recrea con la configuración básica (la copia
+  dañada queda como `vdd_settings.xml.bad`). Si no puede escribirlo, la sesión sigue en espejo y
+  el aviso dice que falta permiso de escritura.
+- **Archivos de preferencias a prueba de cortes.** `settings.json`, `paired-devices.json` y
+  `host-state.json` se guardan de forma atómica: un corte de luz a mitad del guardado ya no los
+  deja truncados. Si uno está dañado, queda como `.bad` en vez de perderse al guardar de nuevo
+  (antes un `paired-devices.json` dañado obligaba a emparejar todos los dispositivos otra vez).
+- **El monitor virtual se quita también si NexScreen se cierra por un error fatal** o al cerrar
+  la sesión de Windows, para que las ventanas no queden en una pantalla invisible.
 - **NexScreen ya no deja de abrir si falta ffmpeg** (por ejemplo, si un antivirus lo pone en
   cuarentena). Arranca con el encoder propio, que no lo necesita, y solo falla la conexión si ese
   tampoco puede, con un mensaje que dice qué falta.

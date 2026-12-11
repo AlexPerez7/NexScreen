@@ -94,6 +94,7 @@ internal sealed class AppSettings
         catch (Exception ex) when (ex is IOException or JsonException or UnauthorizedAccessException)
         {
             Log.Warn($"No se pudo leer {path}, se usan los valores por defecto: {ex.Message}");
+            if (ex is JsonException && SafeFile.Quarantine(path) is { } bad) Log.Warn($"Se guardó una copia dañada en {bad}");
             return new AppSettings();
         }
     }
@@ -104,7 +105,7 @@ internal sealed class AppSettings
         try
         {
             Directory.CreateDirectory(Path.GetDirectoryName(path)!);
-            File.WriteAllText(path, JsonSerializer.Serialize(this, Json));
+            SafeFile.WriteAllText(path,JsonSerializer.Serialize(this, Json));
         }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
         {

@@ -68,6 +68,7 @@ internal sealed class PairedDevices
         {
             // Sin la lista las tablets vuelven a pedir el PIN: molesto pero seguro.
             Log.Warn($"No se pudo leer {path}: {ex.Message}");
+            if (ex is JsonException && SafeFile.Quarantine(path) is { } bad) Log.Warn($"Se guardó una copia dañada en {bad}");
             return [];
         }
     }
@@ -77,7 +78,7 @@ internal sealed class PairedDevices
         try
         {
             Directory.CreateDirectory(Path.GetDirectoryName(_path)!);
-            File.WriteAllText(_path, JsonSerializer.Serialize(_devices, Json));
+            SafeFile.WriteAllText(_path,JsonSerializer.Serialize(_devices, Json));
         }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
         {
