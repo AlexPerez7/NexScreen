@@ -666,6 +666,7 @@ internal sealed class TrayContext : ApplicationContext, IStreamObserver, IUsbObs
     void IStreamObserver.OnClientConnected(string device, int width, int height) => _ui.Post(_ =>
     {
         _device = device;
+        VirtualDisplayWatchdog.Start();
         SetState(TrayState.Connected, $"Conectado: {device} ({width}×{height})");
         ShowBalloon(3_000, "Dispositivo conectado", device, ToolTipIcon.None);
     }, null);

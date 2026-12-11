@@ -173,6 +173,11 @@ host\src\NexScreen.Host\bin\Debug\net8.0-windows\nexscreen-host.exe --list-displ
   en espejo y avisa por `OnVirtualDisplayFailed` (nunca se corta la sesión: la tablet reconectaría en bucle).
   Si sale en espejo sin que el usuario lo pidiera, CONFIG lleva `notice` y la app lo muestra en un
   Toast (`ClientSession.MirrorNotice`; está en los cuatro lugares del protocolo).
+- **Monitor virtual huérfano:** además de quitarlo al cerrar (`RegisterEmergencyCleanup`), la bandeja
+  lanza un vigilante (`VirtualDisplayWatchdog`: `nexscreen-host.exe --watchdog <pid>`, con otro nombre
+  de proceso para que un `taskkill /IM NexScreen.exe` no se lo lleve) que lo quita si la bandeja muere
+  a la fuerza. Al probar con `Stop-Process`, matar la bandeja por pid, no por nombre. `dotnet test` no
+  recompila la bandeja ni la consola: usar `dotnet build host` antes de probar en vivo.
 - **`vdd_settings.xml`:** `VddSettings.EnsureResolution` lo recrea si falta o está dañado (el viejo
   queda como `.bad`). Los archivos de estado (`settings.json`, `paired-devices.json`,
   `host-state.json`) se escriben con `SafeFile` (atómico) y, si no se pueden leer, también van a `.bad`.

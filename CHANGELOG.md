@@ -3,6 +3,16 @@
 Lo nuevo de cada versión de NexScreen. Cada release de GitHub muestra la sección de su versión
 (ver `scripts/release-notes.ps1`): **agregar la sección antes de crear el tag**.
 
+## [0.8.2] - sin publicar
+
+### Correcciones
+
+- **Sin pantalla fantasma si NexScreen se cierra a la fuerza.** Cuando conectas un dispositivo,
+  NexScreen deja un pequeño vigilante sin ventana. Si NexScreen se cierra de golpe (Administrador
+  de tareas, `taskkill`, un cuelgue), el vigilante quita el monitor virtual y tus ventanas vuelven
+  a la pantalla principal; antes quedaban en una pantalla invisible hasta volver a abrir NexScreen.
+  Un corte de luz o una pantalla azul siguen dejándola hasta el próximo inicio de NexScreen.
+
 ## [0.8.1] - 2026-12-11
 
 ### Mejoras

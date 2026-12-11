@@ -146,7 +146,15 @@ tablets tienen que volver a emparejarse.
 **Solución:** escribir a `*.tmp` y `File.Replace` (o `File.Move` con sobrescritura). Si la lectura
 falla, renombrar el archivo a `*.bad` (no pisarlo con el próximo guardado) y registrarlo.
 
-### R8. Monitor virtual huérfano si el host se cierra a la fuerza — Baja, S ✅ (parcial)
+### R8. Monitor virtual huérfano si el host se cierra a la fuerza — Baja, S ✅
+
+*Vigilante (0.8.2):* `VirtualDisplayWatchdog`. La bandeja lanza `nexscreen-host.exe --watchdog <pid>`
+(o ella misma si no está) al conectarse un dispositivo; espera a que muera y quita el monitor
+(salvo que haya otra bandeja en marcha). Probado matando la bandeja a la fuerza y por nombre.
+Sigue sin cubrir un corte de luz o pantalla azul (se limpia al abrir NexScreen). Pendiente de
+verificar: si el driver deja el monitor puesto tras reiniciar, antes de que NexScreen abra.
+
+#### Nota de la 0.8.1 (parcial)
 
 *Hecho en 0.8.1:* `VirtualDisplay.RegisterEmergencyCleanup` quita el monitor en `ProcessExit` y en
 `UnhandledException` (bandeja y consola). Sin probar en vivo; un `kill` sigue sin cubrirse.

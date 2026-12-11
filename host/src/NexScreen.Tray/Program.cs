@@ -1,5 +1,6 @@
 using System.Reflection;
 using NexScreen.Core;
+using NexScreen.Core.Display;
 using NexScreen.Core.Protocol;
 
 namespace NexScreen.Tray;
@@ -7,10 +8,22 @@ namespace NexScreen.Tray;
 internal static class Program
 {
     [STAThread]
-    private static void Main()
+    private static void Main(string[] args)
     {
+        // Modo vigilante: sin ventana ni bandeja, solo espera a la bandeja y limpia el monitor virtual.
+        if (VirtualDisplayWatchdog.TryParseArguments(args, out var parentPid))
+        {
+            var directory = Path.Combine(
+                Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "NexScreen", "logs");
+            Directory.CreateDirectory(directory);
+            Log.ConsoleEnabled = false;
+            Log.FilePath = Path.Combine(directory, "nexscreen.log");
+            VirtualDisplayWatchdog.Run(parentPid);
+            return;
+        }
+
         // Una sola instancia por usuario: el servidor ocupa un puerto fijo.
-        using var mutex = new Mutex(initiallyOwned: true, @"Local\NexScreen.Tray", out var isFirstInstance);
+        using var mutex = new Mutex(initiallyOwned: true, VirtualDisplayWatchdog.TrayMutexName, out var isFirstInstance);
         if (!isFirstInstance)
         {
             MessageBox.Show(

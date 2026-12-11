@@ -11,6 +11,18 @@ Console.OutputEncoding = Encoding.UTF8;
 // Coordenadas y resoluciones de pantalla en píxeles físicos, sin virtualización de DPI.
 NativeMethods.SetProcessDpiAwarenessContext(NativeMethods.DpiAwarenessPerMonitorV2);
 
+// Modo vigilante (lo lanza la app de bandeja): espera a que ella termine y quita el monitor virtual.
+if (VirtualDisplayWatchdog.TryParseArguments(args, out var watchedPid))
+{
+    var logDirectory = Path.Combine(
+        Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "NexScreen", "logs");
+    Directory.CreateDirectory(logDirectory);
+    Log.ConsoleEnabled = false;
+    Log.FilePath = Path.Combine(logDirectory, "nexscreen.log");
+    VirtualDisplayWatchdog.Run(watchedPid);
+    return 0;
+}
+
 HostOptions options;
 try
 {

@@ -101,3 +101,60 @@ public class RobustFilesTests : IDisposable
         }
     }
 }
+
+public class VirtualDisplayWatchdogTests
+{
+    [Theory]
+    [InlineData("--watchdog", "1234", true, 1234)]
+    [InlineData("--watchdog", "abc", false, 0)]
+    [InlineData("--watchdog", "0", false, 0)]
+    [InlineData("--mode", "mirror", false, 0)]
+    public void ParsesTheWatchdogArguments(string first, string second, bool expected, int pid)
+    {
+        Assert.Equal(expected, VirtualDisplayWatchdog.TryParseArguments([first, second], out var parsed));
+        Assert.Equal(pid, parsed);
+    }
+
+    [Fact]
+    public void NoArgumentsIsNotWatchdogMode()
+    {
+        Assert.False(VirtualDisplayWatchdog.TryParseArguments([], out _));
+        Assert.False(VirtualDisplayWatchdog.TryParseArguments(["--watchdog"], out _));
+    }
+
+    [Fact]
+    public void CleansUpAfterTheWatchedProcessEnds()
+    {
+        var order = new List<string>();
+
+        VirtualDisplayWatchdog.Run(42, _ => order.Add("wait"), () => false, () => order.Add("cleanup"));
+
+        Assert.Equal(["wait", "cleanup"], order);
+    }
+
+    [Fact]
+    public void DoesNothingIfAnotherTrayAlreadyRuns()
+    {
+        var cleaned = false;
+
+        VirtualDisplayWatchdog.Run(42, _ => { }, () => true, () => cleaned = true);
+
+        Assert.False(cleaned);
+    }
+
+    [Fact]
+    public void ACleanupFailureDoesNotThrow()
+    {
+        VirtualDisplayWatchdog.Run(42, _ => { }, () => false, () => throw new InvalidOperationException("boom"));
+    }
+
+    [Fact]
+    public void PrefersTheConsoleExecutableNextToTheTray()
+    {
+        var tray = @"C:\NexScreen\NexScreen.exe";
+
+        Assert.Equal(@"C:\NexScreen\nexscreen-host.exe", VirtualDisplayWatchdog.ChooseExecutable(tray, _ => true));
+        Assert.Equal(tray, VirtualDisplayWatchdog.ChooseExecutable(tray, _ => false));
+        Assert.Null(VirtualDisplayWatchdog.ChooseExecutable(null, _ => true));
+    }
+}
