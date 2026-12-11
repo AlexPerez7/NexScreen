@@ -62,6 +62,13 @@ internal sealed class FfmpegVideoSource : IVideoSource
         };
     }
 
+    /// <summary>
+    /// Quita de la cadena los encoders que necesitan ffmpeg cuando no está disponible: así el pipeline
+    /// propio sigue funcionando aunque un antivirus haya puesto ffmpeg en cuarentena.
+    /// </summary>
+    public static EncoderKind[] WithoutFfmpeg(IEnumerable<EncoderKind> encoders) =>
+        encoders.Where(e => e == EncoderKind.Native).ToArray();
+
     /// <summary>Los encoders por CPU no sostienen más de 60 fps a la resolución de una tablet.</summary>
     public static int EffectiveFps(EncoderKind encoder, int fps) =>
         encoder is EncoderKind.Mf or EncoderKind.X264 ? Math.Min(fps, SoftwareMaxFps) : fps;

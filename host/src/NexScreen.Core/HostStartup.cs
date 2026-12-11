@@ -12,9 +12,11 @@ internal static class HostStartup
     /// </summary>
     public static string? Prepare(HostOptions options)
     {
+        // ffmpeg es solo el respaldo del encoder propio: sin él se arranca igual y cada conexión
+        // vuelve a comprobarlo (VideoStreamer). Solo falla la conexión si el encoder propio tampoco puede.
         if (!ToolLocator.Runs(options.FfmpegPath, "-version"))
         {
-            return $"No se encontró ffmpeg ('{options.FfmpegPath}'). Instálalo con: winget install Gyan.FFmpeg";
+            Log.Warn(FfmpegMissingMessage(options.FfmpegPath));
         }
 
         // Solo informativo: en modo Auto el modo se vuelve a resolver en cada conexión (ClientSession).
@@ -44,6 +46,10 @@ internal static class HostStartup
         VirtualDisplay.Detach(rememberPosition: false);
         return null;
     }
+
+    public static string FfmpegMissingMessage(string path) =>
+        $"No se encontró ffmpeg ('{path}'). Si lo instalaste con NexScreen, un antivirus pudo ponerlo en cuarentena; " +
+        "reinstala NexScreen o instálalo con: winget install Gyan.FFmpeg";
 
     public const string BrokenDriverMessage =
         "El driver del monitor virtual está instalado pero no responde (suele pasar tras actualizar Windows). " +

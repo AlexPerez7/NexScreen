@@ -62,6 +62,11 @@ internal sealed class TrayContext : ApplicationContext, IStreamObserver, IUsbObs
     private PairingForm? _pairingForm;
     private CancellationTokenSource? _autoUpdateCts;
 
+    // Red Pública: el firewall de NexScreen no la cubre y la tablet no puede conectarse por WiFi.
+    private readonly ToolStripMenuItem _publicNetwork = new() { Visible = false };
+    private CancellationTokenSource? _networkCheckCts;
+    private string? _lastPublicNetworks;
+
     public TrayContext()
     {
         if (!_settings.StartupConfigured)
@@ -85,6 +90,8 @@ internal sealed class TrayContext : ApplicationContext, IStreamObserver, IUsbObs
 
         var menu = new ContextMenuStrip();
         menu.Items.Add(_status);
+        _publicNetwork.Click += (_, _) => OpenNetworkSettings();
+        menu.Items.Add(_publicNetwork);
         menu.Items.Add(new ToolStripSeparator());
         menu.Items.Add(ModeMenu());
         menu.Items.Add(PositionMenu());
@@ -118,6 +125,70 @@ internal sealed class TrayContext : ApplicationContext, IStreamObserver, IUsbObs
 
         _ = StartServerAsync();
         if (_settings.CheckForUpdates) StartAutoUpdates();
+        System.Net.NetworkInformation.NetworkChange.NetworkAddressChanged += OnNetworkChanged;
+        ScheduleNetworkCheck(TimeSpan.FromSeconds(2));
+    }
+
+    // ---- Red ----
+
+    private void OnNetworkChanged(object? sender, EventArgs e) => ScheduleNetworkCheck(TimeSpan.FromSeconds(4));
+
+    /// <summary>Windows dispara varios eventos seguidos al cambiar de red: se espera y se consulta una vez.</summary>
+    private void ScheduleNetworkCheck(TimeSpan delay)
+    {
+        var cts = CancellationTokenSource.CreateLinkedTokenSource(_appCts.Token);
+        Interlocked.Exchange(ref _networkCheckCts, cts)?.Cancel();
+        _ = CheckNetworkAsync(delay, cts.Token);
+    }
+
+    private async Task CheckNetworkAsync(TimeSpan delay, CancellationToken ct)
+    {
+        try
+        {
+            await Task.Delay(delay, ct).ConfigureAwait(false);
+            var networks = await NetworkProfile.QueryAsync(ct).ConfigureAwait(false);
+            if (networks is null) return;
+            var publicOnes = NetworkProfile.PublicOnes(networks);
+            _ui.Post(_ => ShowNetworkWarning(publicOnes), null);
+        }
+        catch (OperationCanceledException)
+        {
+        }
+    }
+
+    private void ShowNetworkWarning(IReadOnlyList<NetworkInfo> publicOnes)
+    {
+        if (_exiting) return;
+        if (publicOnes.Count == 0)
+        {
+            _publicNetwork.Visible = false;
+            _lastPublicNetworks = null;
+            return;
+        }
+
+        var names = string.Join(", ", publicOnes.Select(n => $"\"{n.Name}\""));
+        _publicNetwork.Text = $"⚠ La red {names} es Pública: el dispositivo no podrá conectarse por WiFi (clic para cambiarla)";
+        _publicNetwork.Visible = true;
+        if (names == _lastPublicNetworks) return;
+
+        // Un globo solo cuando aparece una red Pública nueva, no en cada consulta.
+        _lastPublicNetworks = names;
+        Log.Warn($"La red {names} está marcada como Pública: el firewall de NexScreen no la cubre y el WiFi no funcionará (por USB sí)");
+        ShowBalloon(10000, "NexScreen: red Pública",
+            $"La red {names} es Pública, así que el dispositivo no podrá conectarse por WiFi. Haz clic para cambiarla a Privada.",
+            ToolTipIcon.Warning, OpenNetworkSettings);
+    }
+
+    private static void OpenNetworkSettings()
+    {
+        try
+        {
+            Process.Start(new ProcessStartInfo("ms-settings:network") { UseShellExecute = true });
+        }
+        catch (Exception ex)
+        {
+            Log.Warn($"No se pudo abrir la configuración de red: {ex.Message}");
+        }
     }
 
     // ---- Menú ----
@@ -375,6 +446,7 @@ internal sealed class TrayContext : ApplicationContext, IStreamObserver, IUsbObs
         if (_exiting) return;
         _exiting = true;
         _notifyIcon.Visible = false;
+        System.Net.NetworkInformation.NetworkChange.NetworkAddressChanged -= OnNetworkChanged;
         await _appCts.CancelAsync();
         await StopServerAsync();
         await Task.WhenAny(_usbTask, Task.Delay(StopTimeout));

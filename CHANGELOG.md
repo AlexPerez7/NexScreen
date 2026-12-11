@@ -13,6 +13,10 @@ Lo nuevo de cada versión de NexScreen. Cada release de GitHub muestra la secci�
   administrador. Si dices que no al abrir, no vuelve a preguntar; sigue disponible en el menú.
 - Con el modo "Extender" elegido y el driver desinstalado, NexScreen ya no se queda sin
   arrancar: abre igual y el dispositivo sale en espejo con un aviso.
+- **Aviso de red Pública.** Si Windows marca tu red WiFi como Pública, el firewall de NexScreen no
+  la cubre y el dispositivo no puede conectarse por WiFi (por USB sí). Ahora la bandeja lo avisa
+  una vez y deja una opción en el menú que abre la configuración de red. Ignora las redes de VPN
+  y otros adaptadores virtuales.
 
 ### Correcciones
 
@@ -24,6 +28,9 @@ Lo nuevo de cada versión de NexScreen. Cada release de GitHub muestra la secci�
 - **Avisos sin repetir.** El globo de "Dispositivo desconectado" con el mismo motivo se muestra
   como máximo una vez cada 5 minutos, y "Dispositivo conectado" solo cuando la conexión quedó
   lista.
+- **NexScreen ya no deja de abrir si falta ffmpeg** (por ejemplo, si un antivirus lo pone en
+  cuarentena). Arranca con el encoder propio, que no lo necesita, y solo falla la conexión si ese
+  tampoco puede, con un mensaje que dice qué falta.
 - Si el driver tenía la configuración vieja (la resolución del dispositivo estaba en
   `vdd_settings.xml` pero el driver no la ofrecía), NexScreen ahora lo recarga solo en vez de
   fallar.

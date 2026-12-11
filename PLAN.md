@@ -101,7 +101,10 @@ reescribir), la excepción corta la sesión. `XmlException` ni siquiera está en
 puede escribir, avisar con la causa ("sin permiso de escritura en C:\VirtualDisplayDriver") y
 caer a espejo (R1).
 
-### R5. Sin ffmpeg NexScreen no arranca, aunque el pipeline nativo no lo use — Media, S
+### R5. Sin ffmpeg NexScreen no arranca, aunque el pipeline nativo no lo use — Media, S ✅
+
+*Hecho en 0.8.1:* `HostStartup.Prepare` solo advierte; `VideoStreamer.RunAsync` comprueba ffmpeg en
+cada conexión y deja solo `Native` en la cadena (`FfmpegVideoSource.WithoutFfmpeg`).
 
 **Qué pasa:** `HostStartup.Prepare` exige ffmpeg. Si un antivirus lo pone en cuarentena o se borra,
 la bandeja queda en "No se pudo iniciar", aunque el encoder nativo (el primero de la cadena)
@@ -110,7 +113,12 @@ funcionaría.
 **Solución:** convertirlo en advertencia: arrancar y quitar los encoders de ffmpeg de la cadena;
 solo fallar en la conexión si ningún encoder arranca, con un mensaje que diga que falta ffmpeg.
 
-### R6. WiFi en una red "Pública": la tablet no encuentra el PC y nadie avisa — Media, S/M
+### R6. WiFi en una red "Pública": la tablet no encuentra el PC y nadie avisa — Media, S/M ✅
+
+*Hecho en 0.8.1:* `Net/NetworkProfile.cs` consulta `Get-NetConnectionProfile` (al arrancar y
+con `NetworkAddressChanged`, con espera de 4 s); la bandeja muestra el aviso en el menú y un globo
+por cada red Pública nueva. Se ignoran los adaptadores virtuales: en este PC la VPN de Fortinet
+aparece como "Pública" y daba un falso aviso.
 
 **Qué pasa:** las reglas del firewall (`allow-firewall.ps1`) son solo para Dominio y Privada. Si
 Windows marca la red como Pública (pasó en el PC personal el 2026-10-15), el descubrimiento y la

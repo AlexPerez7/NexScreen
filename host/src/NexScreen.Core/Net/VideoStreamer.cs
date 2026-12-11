@@ -89,6 +89,18 @@ internal sealed class VideoStreamer
             ? FfmpegVideoSource.AutoEncoders(_resolveTarget().Vendor)
             : [_options.Encoder];
 
+        // Se comprueba en cada conexión: si el usuario reinstala ffmpeg no hace falta reiniciar.
+        if (!ToolLocator.Runs(_options.FfmpegPath, "-version"))
+        {
+            encoders = FfmpegVideoSource.WithoutFfmpeg(encoders);
+            if (encoders.Length == 0)
+            {
+                throw new IOException(HostStartup.FfmpegMissingMessage(_options.FfmpegPath));
+            }
+
+            Log.Warn($"ffmpeg no está disponible ('{_options.FfmpegPath}'): solo se usará el encoder propio");
+        }
+
         var encoderIndex = 0;
         var hasStreamed = false;
         var stallRetries = 0;
@@ -132,7 +144,10 @@ internal sealed class VideoStreamer
 
                 if (encoderIndex == encoders.Length - 1)
                 {
-                    throw new IOException($"El encoder {result.SourceName} no produjo video. {result.Diagnostics}");
+                    var hint = encoders.All(e => e == EncoderKind.Native) && _options.Encoder == EncoderKind.Auto
+                        ? " " + HostStartup.FfmpegMissingMessage(_options.FfmpegPath)
+                        : "";
+                    throw new IOException($"El encoder {result.SourceName} no produjo video. {result.Diagnostics}{hint}");
                 }
 
                 Log.Warn($"{result.SourceName} no produjo video, probando el siguiente encoder. {result.Diagnostics}");

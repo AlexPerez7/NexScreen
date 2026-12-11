@@ -137,6 +137,14 @@ public class FfmpegArgumentsTests
     }
 
     [Fact]
+    public void WithoutFfmpegOnlyTheNativeEncoderRemains()
+    {
+        Assert.Equal([EncoderKind.Native], FfmpegVideoSource.WithoutFfmpeg(FfmpegVideoSource.AutoEncoders(GpuVendor.Intel)));
+        Assert.Empty(FfmpegVideoSource.WithoutFfmpeg([EncoderKind.Qsv]));
+        Assert.Empty(FfmpegVideoSource.WithoutFfmpeg(FfmpegVideoSource.AutoEncoders(GpuVendor.Unknown)));
+    }
+
+    [Fact]
     public void WithoutAKnownGpuVendorItGoesStraightToFfmpeg()
     {
         var encoders = FfmpegVideoSource.AutoEncoders(GpuVendor.Unknown);
